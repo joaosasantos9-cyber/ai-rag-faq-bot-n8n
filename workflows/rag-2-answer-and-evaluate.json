@@ -1,0 +1,488 @@
+{
+  "name": "RAG 2 - Responder",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "020ef56f-b53e-4128-9675-e18c2da93e02",
+      "name": "Comecar"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "11c10d50-d168-4f95-baf0-8975ea3561dc",
+              "name": "pergunta",
+              "value": "={{ $json.pergunta || 'Quanto custa o plano Completo?' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "f652cd3e-d410-4d3f-ad30-2a006f97b1a3",
+      "name": "Pergunta"
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "tableName": {
+          "__rl": true,
+          "value": "documents",
+          "mode": "list",
+          "cachedResultName": "documents"
+        },
+        "prompt": "={{ $json.pergunta }}",
+        "topK": 6,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "0ddeb300-304a-4cb9-bcda-5e7146aa2d0f",
+      "name": "Pesquisar documentos",
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_ME",
+          "name": "Supabase rag-n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        208
+      ],
+      "id": "e5238adf-1871-4517-8830-cdb57fac906e",
+      "name": "Embeddings",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_ME",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pergunta = $('Pergunta').first().json.pergunta;\nconst docs = $input.all().map(i => i.json.document);\n\nconst contexto = docs\n  .map((d, n) => `[Trecho ${n + 1} | documento: ${d.metadata.source}]\\n${d.pageContent}`)\n  .join('\\n\\n');\n\nconst fontes = docs.map(d => d.metadata.source);\n\nreturn [{ json: { pergunta, contexto, fontes } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        0
+      ],
+      "id": "fa38f210-33ba-401d-a4f3-9188bc071ccb",
+      "name": "Juntar contexto"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Pergunta: {{ $json.pergunta }}\n\nTrechos:\n{{ $json.contexto }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "És o assistente de apoio ao cliente do ginásio FitNorte. Responde em português de Portugal, de forma curta e direta. Usa APENAS a informação dos trechos fornecidos. Não inventes preços, horários nem contactos. Se os trechos não contiverem a resposta, responde exatamente: NAO_CONSTA Se for preciso fazer uma conta, mostra o cálculo de forma breve. Se a regra tiver prazo, valor ou consequência, inclui-os na resposta. Não acrescentes informação sem relação com a pergunta."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "d2da3f97-07b8-477a-95e2-6b65743deded",
+      "name": "Responder"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        976,
+        208
+      ],
+      "id": "0d4778d4-2c78-4439-b18d-1fb90d62b381",
+      "name": "Modelo",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_ME",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "source": "googleSheets",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "RAG FitNorte - avaliacao"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1103808874,
+          "mode": "list",
+          "cachedResultName": "perguntas"
+        }
+      },
+      "type": "n8n-nodes-base.evaluationTrigger",
+      "typeVersion": 4.7,
+      "position": [
+        -16,
+        -224
+      ],
+      "id": "1fa661ca-4d56-42d2-8134-511fe266d71b",
+      "name": "Dataset de perguntas",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "source": "googleSheets",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "RAG FitNorte - avaliacao"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1103808874,
+          "mode": "list",
+          "cachedResultName": "perguntas"
+        },
+        "outputs": {
+          "values": [
+            {
+              "outputName": "resposta_modelo",
+              "outputValue": "={{ $('Responder').first().json.text }}"
+            },
+            {
+              "outputName": "fontes_recuperadas",
+              "outputValue": "={{ [...new Set($('Juntar contexto').first().json.fontes)].join(', ') }}"
+            },
+            {
+              "outputName": "retrieval_hit",
+              "outputValue": "={{ $('Calcular metricas').first().json.retrieval_hit }}"
+            },
+            {
+              "outputName": "abstencao_certa",
+              "outputValue": "={{ $('Calcular metricas').first().json.abstencao_certa }}"
+            },
+            {
+              "outputName": "correcao",
+              "outputValue": "={{ $('Juiz').first().json.output.correcao }}"
+            },
+            {
+              "outputName": "fidelidade",
+              "outputValue": "={{ $('Juiz').first().json.output.fidelidade }}"
+            },
+            {
+              "outputName": "motivo_juiz",
+              "outputValue": "={{ $('Juiz').first().json.output.motivo }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        2288,
+        0
+      ],
+      "id": "bd492a65-688b-4024-9756-d0a8645480cb",
+      "name": "Registar saidas",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let ds;\ntry {\n  ds = $('Dataset de perguntas').first().json;\n} catch (e) {\n  // teste manual: não há dataset, não há notas\n  return [{ json: { em_avaliacao: false } }];\n}\n\nconst resposta = String($('Responder').first().json.text || '').trim();\nconst esperada = String(ds.resposta_esperada || '').trim();\nconst docsEsperados = String(ds.documento_esperado || '')\n  .split('|').map(s => s.trim()).filter(Boolean);\nconst fontes = $('Juntar contexto').first().json.fontes || [];\n\n// 1) Retrieval: que fração dos documentos esperados foi recuperada?\nlet retrieval_hit = 1; // sem documento esperado: não se aplica\nif (docsEsperados.length > 0) {\n  const achados = docsEsperados.filter(d => fontes.includes(d)).length;\n  retrieval_hit = achados / docsEsperados.length;\n}\n\n// 2) Abstenção: devia dizer NAO_CONSTA? Disse?\nconst devia = esperada === 'NAO_CONSTA';\nconst disse = resposta === 'NAO_CONSTA';\nconst abstencao_certa = devia === disse ? 1 : 0;\n\nreturn [{ json: { em_avaliacao: true, retrieval_hit, abstencao_certa, devia, disse } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ],
+      "id": "ed867368-3348-470c-b782-8aa91d841a57",
+      "name": "Calcular metricas"
+    },
+    {
+      "parameters": {
+        "operation": "checkIfEvaluating"
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        1664,
+        0
+      ],
+      "id": "bc7a9701-5f1d-45d2-875f-21c25a0be509",
+      "name": "Estamos a avaliar?"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Pergunta: {{ $('Dataset de perguntas').first().json.pergunta }}\n\nResposta esperada (certa): {{ $('Dataset de perguntas').first().json.resposta_esperada }}\n\nResposta do assistente: {{ $('Responder').first().json.text }}\n\nTrechos que o assistente tinha disponíveis:\n{{ $('Juntar contexto').first().json.contexto }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "És um avaliador rigoroso de um assistente de apoio ao cliente. Dás duas notas.  correcao: compara a resposta do assistente com a resposta esperada. - 1 se diz o mesmo (mesmos valores, horas, sim/não, regras). - 0.5 se está parcialmente certa (falta uma parte importante ou tem um detalhe errado menor). - 0 se está errada ou contradiz a resposta esperada. - Se a resposta esperada for NAO_CONSTA, a nota é 1 só se o assistente respondeu NAO_CONSTA, senão 0.  fidelidade: verifica se TUDO o que o assistente afirma está apoiado nos trechos disponíveis. - 1 se todas as afirmações constam dos trechos (contas corretas feitas com valores dos trechos contam como apoiadas). - 0.5 se há algum detalhe que não consta dos trechos. - 0 se inventa informação relevante. - Se a resposta for NAO_CONSTA, a fidelidade é 1.  Ignora diferenças de redação. Verifica factos. Escreve o motivo numa frase curta."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1888,
+        0
+      ],
+      "id": "4a43978f-ce64-47b7-a979-bb58fb1a5237",
+      "name": "Juiz"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\"correcao\": 1, \"fidelidade\": 1, \"motivo\": \"frase curta a explicar as notas\"}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2016,
+        208
+      ],
+      "id": "9a6c7bd9-e43d-44dc-99a8-706414908574",
+      "name": "Formato do juiz"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1776,
+        208
+      ],
+      "id": "316f4bf4-0554-4989-9cb3-64f29e777c92",
+      "name": "Modelo juiz",
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_ME",
+          "name": "OpenAI account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Comecar": {
+      "main": [
+        [
+          {
+            "node": "Pergunta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pergunta": {
+      "main": [
+        [
+          {
+            "node": "Pesquisar documentos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pesquisar documentos",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pesquisar documentos": {
+      "main": [
+        [
+          {
+            "node": "Juntar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar contexto": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Responder",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dataset de perguntas": {
+      "main": [
+        [
+          {
+            "node": "Pergunta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder": {
+      "main": [
+        [
+          {
+            "node": "Calcular metricas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular metricas": {
+      "main": [
+        [
+          {
+            "node": "Estamos a avaliar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registar saidas": {
+      "main": [
+        []
+      ]
+    },
+    "Estamos a avaliar?": {
+      "main": [
+        [
+          {
+            "node": "Juiz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juiz": {
+      "main": [
+        [
+          {
+            "node": "Registar saidas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formato do juiz": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Juiz",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo juiz": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Juiz",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}
