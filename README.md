@@ -36,7 +36,7 @@ Takes a question, retrieves the closest chunks, and asks the model to answer **o
 
 - n8n (self-hosted, Docker)
 - Supabase (Postgres + pgvector)
-- OpenAI: `text-embedding-3-small` for embeddings, `gpt-5-mini` for the bot and for the judge
+- OpenAI: `text-embedding-3-small` for embeddings, `gpt-6.1-terra` for the bot and for the judge (see the model note below)
 - Google Sheets (evaluation dataset and results)
 
 ## Evaluation
@@ -68,6 +68,8 @@ A judge that always says "1" is useless, so before trusting it I **planted a kno
 
 One change at a time, each configuration run more than once because LLM output is not deterministic.
 
+> **Model note.** Runs v1 to v3 were measured with `gpt-5-mini`. OpenAI shut that model down on 11 December 2026, so the workflows now use `gpt-6.1-terra` for both the bot and the judge. Both changed at once, so **v4 is a new baseline, not an improvement** over v3: it only shows that the design (top 6 + the prompt sentence) still holds with a different model.
+
 | Run | retrieval_hit | abstention | correctness | faithfulness | Notes |
 |---|---|---|---|---|---|
 | v1 baseline | 0.984 | 1.000 | 0.969 | 1.000 | Weak spots: Q11 (answer omitted the 7-day booking block), Q30 (needed a chunk that was not retrieved) |
@@ -77,6 +79,8 @@ One change at a time, each configuration run more than once because LLM output i
 | v2 (2nd run) | 1.000 | 1.000 | 0.984 | 1.000 | Q26 back to 1: it was noise, not a regression |
 | v3: v2 + one prompt sentence | 1.000 | 1.000 | 1.000 | 1.000 | Q11 fixed, no regressions |
 | v3 (2nd run) | 1.000 | 1.000 | 1.000 | 1.000 | Confirmed |
+| v4: new model (`gpt-6.1-terra`) | 1.000 | 1.000 | 1.000 | 1.000 | New baseline: bot and judge model changed together |
+| v4 (2nd run) | 1.000 | 1.000 | 0.984 | 0.984 | One question scored 0.5 on each metric: run-to-run noise, not investigated further |
 
 The two changes:
 
@@ -86,7 +90,7 @@ The two changes:
 ### Limitations (read these before trusting the 1.0)
 
 - **The dataset is small (32 questions) and now saturated.** Everything is at 1.0, so it can no longer show improvements; it can only catch regressions. A real project would grow the dataset with real user questions.
-- **The judge is the same model family as the bot** (`gpt-5-mini`), which can make it lenient toward its own style. Scores for the same error vary (0 vs 0.5), so averages and repeated runs matter more than single scores.
+- **The judge is the same model family as the bot** (`gpt-6.1-terra`), which can make it lenient toward its own style. Scores for the same error vary (0 vs 0.5), so averages and repeated runs matter more than single scores.
 - **`retrieval_hit` is 1 by definition for unanswerable questions** (there is no expected document), which slightly inflates the average.
 - **Chunking is naive** (500 characters, split by structure). Some chunks lose their section heading, which is a likely weakness on a larger knowledge base. Chunk size was not tuned here.
 - **Metrics are written to the sheet, not to n8n's Metrics tab.** The n8n plan used here allows custom metrics in one workflow only, so the per-question scores are written to the sheet and averaged there (a `Resumo` tab with `=AVERAGE(...)`).
@@ -130,3 +134,4 @@ workflows/     the two n8n workflows (sanitised: no secrets, placeholder IDs)
 - Abstention on unanswerable questions deserves its own metric.
 - A judge must be tested with a planted error before its scores mean anything.
 - One run proves nothing with a non-deterministic model: Q26 looked like a regression and was noise.
+- Models get retired: the bot stopped working a week after I built it. Keeping an evaluation harness meant I could swap the model and re-measure in minutes instead of guessing whether anything broke.
